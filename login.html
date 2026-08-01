@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Login - Elecciones SV</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+</head>
+<body style="display:flex; align-items:center; height:100vh; background: linear-gradient(135deg, #f8fafc, #e2e8f0);">
+    
+    <div class="container animate" style="width: 100%; max-width: 400px;">
+        <div class="card" style="padding: 2.5rem;">
+            <div style="text-align:center; margin-bottom:2rem;">
+                <h1 style="font-weight:800; font-size:1.8rem;">Elecciones SV</h1>
+                <p>Acceso de Digitadores</p>
+            </div>
+
+            <form id="login-form">
+                <label>Correo Electrónico</label>
+                <input type="email" id="email" placeholder="usuario@elecciones.sv" required>
+                
+                <label>Contraseña</label>
+                <input type="password" id="password" placeholder="••••••••" required>
+                
+                <button type="submit" id="btn-login" class="btn">Ingresar al Sistema</button>
+            </form>
+            
+            <div style="text-align:center; margin-top:20px;">
+                <p style="font-size:0.85rem; color:#64748b;">¿No tenés cuenta? <a href="registro.html" style="color:#3b82f6; font-weight:bold; text-decoration:none;">Registrate aquí</a></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Verificación de sesión activa al cargar
+        if(localStorage.getItem('user_sv')) {
+            const u = JSON.parse(localStorage.getItem('user_sv'));
+            window.location.href = u.es_superadmin ? 'superadmin.html' : 'admin.html';
+        }
+
+        document.getElementById('login-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-login');
+            
+            // Estado de carga
+            btn.disabled = true; 
+            btn.innerText = "Validando credenciales...";
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                // 2. Consulta directa a TU tabla de usuarios
+                const { data, error } = await window.db
+                    .from('usuarios')
+                    .select('*')
+                    .eq('email', email)
+                    .eq('password', password)
+                    .maybeSingle(); // Retorna null si no hay coincidencia sin tirar error fuerte
+
+                if (error) throw error;
+
+                if (data) {
+                    // VERIFICAR ESTADO DE APROBACIÓN
+                    if (!data.es_superadmin && data.estado_aprobacion !== 'aprobado') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Cuenta en Revisión',
+                            text: 'Tu cuenta aún no está aprobada o ha sido rechazada.',
+                            confirmButtonColor: '#3b82f6'
+                        });
+                        btn.disabled = false; 
+                        btn.innerText = "Ingresar";
+                        return;
+                    }
+
+                    // LOGIN EXITOSO
+                    localStorage.setItem('user_sv', JSON.stringify(data));
+                    
+                    Swal.fire({
+                        icon: 'success',
+                        title: '¡Bienvenido!',
+                        text: `Accediendo como: ${data.nombre_completo}`,
+                        showConfirmButton: false,
+                        timer: 1500,
+                        timerProgressBar: true
+                    }).then(() => {
+                        window.location.href = data.es_superadmin ? 'superadmin.html' : 'admin.html';
+                    });
+
+                } else {
+                    // DATOS INCORRECTOS
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Acceso Denegado',
+                        text: 'El correo o la contraseña no coinciden con nuestros registros.',
+                        confirmButtonColor: '#3b82f6'
+                    });
+                    btn.disabled = false; 
+                    btn.innerText = "Ingresar";
+                }
+
+            } catch (err) {
+                // ERROR DE CONEXIÓN O BASE DE DATOS
+                console.error(err);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Error de conexión',
+                    text: 'No pudimos conectar con la base de datos. Revisá tu internet o las llaves de Supabase.',
+                    confirmButtonColor: '#f59e0b'
+                });
+                btn.disabled = false; 
+                btn.innerText = "Ingresar";
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Registro Multistep - SV</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+
+    <style>
+        .step { display: none; }
+        .step.active { display: block; animation: fadeUp 0.4s ease; }
+        
+        .progress-container { display: flex; justify-content: space-between; margin-bottom: 2rem; position: relative; }
+        .progress-container::before {
+            content: ''; position: absolute; top: 50%; left: 0; right: 0;
+            height: 2px; background: var(--card-border); z-index: 1; transform: translateY(-50%);
+        }
+        .step-indicator {
+            width: 30px; height: 30px; border-radius: 50%; background: #fff;
+            border: 2px solid var(--card-border); display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 0.8rem; color: var(--text-muted); z-index: 2;
+            transition: var(--transition);
+        }
+        .step-indicator.completed { background: var(--success); border-color: var(--success); color: white; }
+        .step-indicator.current { border-color: var(--accent); color: var(--accent); }
+
+        .camera-container {
+            position: relative; width: 100%; max-width: 400px; margin: 0 auto;
+            border-radius: var(--radius-md); overflow: hidden; background: #000; aspect-ratio: 4/3;
+        }
+        #video-stream { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* Overlay cinematográfico para el rostro */
+        .face-overlay {
+            position: absolute; top: 15%; left: 25%; width: 50%; height: 70%;
+            border: 2px dashed rgba(255,255,255,0.5); border-radius: 50% 50% 40% 40%;
+            pointer-events: none; transition: var(--transition);
+        }
+        .face-overlay.good-light { border-color: #10B981; border-style: solid; box-shadow: 0 0 20px rgba(16, 185, 129, 0.4); }
+        
+        .brightness-warning {
+            position: absolute; bottom: 10px; left: 0; right: 0; text-align: center;
+            color: #fff; background: rgba(239, 68, 68, 0.8); font-size: 0.8rem; padding: 4px;
+            display: none;
+        }
+        .captured-img { width: 100%; max-width: 200px; border-radius: var(--radius-md); margin-top: 10px; border: 2px solid var(--success); display: none; }
+    </style>
+</head>
+<body class="flex-center">
+
+    <div class="container" style="max-width: 600px;">
+        <div class="card">
+            
+            <div class="progress-container">
+                <div class="step-indicator current" id="ind-1">1</div>
+                <div class="step-indicator" id="ind-2">2</div>
+                <div class="step-indicator" id="ind-3">3</div>
+                <div class="step-indicator" id="ind-4">4</div>
+            </div>
+
+            <!-- PASO 1: INFO GENERAL -->
+            <div class="step active" id="step-1">
+                <div class="text-center mb-3">
+                    <h1 style="font-size: 1.8rem;">Información General</h1>
+                    <p>Datos personales del digitador</p>
+                </div>
+                <form id="form-1">
+                    <label>Nombre Completo</label>
+                    <input type="text" id="r-nombre" required>
+                    
+                    <div class="grid grid-2">
+                        <div>
+                            <label>Teléfono</label>
+                            <input type="text" id="r-tel" required>
+                        </div>
+                        <div>
+                            <label>DUI (00000000-0)</label>
+                            <input type="text" id="r-dui" required>
+                        </div>
+                    </div>
+
+                    <label>Fecha de Nacimiento</label>
+                    <input type="date" id="r-fecha" style="width: 100%; padding: 0.75rem; border: 1px solid var(--card-border); border-radius: var(--radius-md);" required>
+
+                    <button type="button" class="btn mt-2" onclick="nextStep(1, 2)">Siguiente Paso →</button>
+                    <div class="text-center mt-2"><a href="login.html" class="text-muted" style="text-decoration:none;">← Cancelar</a></div>
+                </form>
+            </div>
+
+            <!-- PASO 2: CREDENCIALES Y FOTOS -->
+            <div class="step" id="step-2">
+                <div class="text-center mb-3">
+                    <h1 style="font-size: 1.8rem;">Credenciales y Seguridad</h1>
+                    <p>Captura de identidad en tiempo real</p>
+                </div>
+                <form id="form-2">
+                    <div class="grid grid-2 mb-2">
+                        <div>
+                            <label>Correo Electrónico</label>
+                            <input type="email" id="r-email" required>
+                        </div>
+                        <div>
+                            <label>Contraseña</label>
+                            <input type="password" id="r-pass" required>
+                        </div>
+                    </div>
+
+                    <hr>
+                    
+                    <div class="text-center mb-2">
+                        <label>Captura de Rostro (Perfil)</label>
+                        <p class="text-muted" style="font-size:0.8rem; margin-bottom:10px;">Encuadra tu rostro en el óvalo verde. Debe haber buena iluminación.</p>
+                        
+                        <div class="camera-container" id="cam-container">
+                            <video id="video-stream" autoplay playsinline></video>
+                            <div class="face-overlay" id="overlay"></div>
+                            <div class="brightness-warning" id="bright-warn">¡Muy oscuro! Busca mejor luz</div>
+                        </div>
+                        
+                        <canvas id="canvas-hid" style="display:none;"></canvas>
+                        <img id="img-perfil" class="captured-img mx-auto">
+                        
+                        <div class="grid grid-2 mt-2">
+                            <button type="button" class="btn btn-outline" id="btn-start-cam" onclick="startCamera()">Activar Cámara</button>
+                            <button type="button" class="btn btn-success" id="btn-take-foto" onclick="takePhoto()" disabled>Tomar Foto</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-2 mt-2">
+                        <button type="button" class="btn btn-outline" onclick="prevStep(2, 1)">← Volver</button>
+                        <button type="button" class="btn" onclick="validateStep2()">Siguiente Paso →</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- PASO 3: UBICACIÓN Y JRV -->
+            <div class="step" id="step-3">
+                <div class="text-center mb-3">
+                    <h1 style="font-size: 1.8rem;">Asignación Electoral</h1>
+                    <p>Centro de votación y validación de JRV</p>
+                </div>
+                <form id="form-3">
+                    <div class="grid grid-2">
+                        <div>
+                            <label>Departamento</label>
+                            <input type="text" id="r-depto" value="Usulután" disabled>
+                        </div>
+                        <div>
+                            <label>Municipio</label>
+                            <input type="text" id="r-muni" value="Usulután Norte" disabled>
+                        </div>
+                    </div>
+
+                    <label>Distrito Asignado</label>
+                    <select id="r-distrito" required>
+                        <option value="">Seleccione Distrito</option>
+                        <option value="Santiago de María">Santiago de María</option>
+                        <option value="Alegría">Alegría</option>
+                        <option value="Berlín">Berlín</option>
+                        <option value="Mercedes Umaña">Mercedes Umaña</option>
+                        <option value="Jucuapa">Jucuapa</option>
+                        <option value="El Triunfo">El Triunfo</option>
+                        <option value="Estanzuelas">Estanzuelas</option>
+                        <option value="San Buenaventura">San Buenaventura</option>
+                        <option value="Nueva Granada">Nueva Granada</option>
+                    </select>
+
+                    <label>Centro de Votación</label>
+                    <input type="text" id="r-centro" placeholder="Ej: Instituto Nacional" required>
+
+                    <label>Número de JRV</label>
+                    <input type="number" id="r-jrv" placeholder="Ej: 42" required>
+                    <small id="jrv-status" style="display:block; margin-top:5px; font-weight:600;"></small>
+
+                    <div class="grid grid-2 mt-2">
+                        <button type="button" class="btn btn-outline" onclick="prevStep(3, 2)">← Volver</button>
+                        <button type="submit" id="btn-submit-final" class="btn btn-success">Finalizar Registro</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- PASO 4: ESPERA -->
+            <div class="step" id="step-4">
+                <div class="text-center" style="padding: 2rem 0;">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:1rem; animation: pulse 2s infinite;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <h1 style="font-size: 1.8rem;">Registro en Revisión</h1>
+                    <p class="mt-2">Tus datos han sido enviados exitosamente. Tu cuenta está en espera de ser aprobada por el Administrador General.</p>
+                    <p class="mt-2 text-muted">Recibirás un correo electrónico cuando tu cuenta esté activada.</p>
+                    
+                    <button class="btn mt-3" onclick="window.location.href='login.html'">Ir al Login</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let currentStream = null;
+        let profilePhotoBlob = null;
+        let analyzeInterval = null;
+
+        // Auto-formato de DUI (00000000-0)
+        document.getElementById('r-dui').addEventListener('input', function (e) {
+            let value = e.target.value.replace(/\D/g, ''); // Quitar todo lo que no sea número
+            if (value.length > 8) {
+                value = value.substring(0, 8) + '-' + value.substring(8, 9);
+            }
+            e.target.value = value;
+        });
+
+        // --- NAVEGACIÓN MULTISTEP ---
+        function nextStep(current, next) {
+            const form = document.getElementById(`form-${current}`);
+            if(!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+            document.getElementById(`step-${current}`).classList.remove('active');
+            document.getElementById(`step-${next}`).classList.add('active');
+            
+            document.getElementById(`ind-${current}`).classList.add('completed');
+            document.getElementById(`ind-${current}`).classList.remove('current');
+            document.getElementById(`ind-${next}`).classList.add('current');
+        }
+
+        function prevStep(current, prev) {
+            document.getElementById(`step-${current}`).classList.remove('active');
+            document.getElementById(`step-${prev}`).classList.add('active');
+            
+            document.getElementById(`ind-${current}`).classList.remove('current');
+            document.getElementById(`ind-${prev}`).classList.remove('completed');
+            document.getElementById(`ind-${prev}`).classList.add('current');
+        }
+
+        // --- CÁMARA Y BRILLO ---
+        async function startCamera() {
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                const video = document.getElementById('video-stream');
+                video.srcObject = currentStream;
+                document.getElementById('btn-take-foto').disabled = false;
+                document.getElementById('btn-start-cam').style.display = 'none';
+                
+                // Empezar análisis de brillo
+                const canvas = document.getElementById('canvas-hid');
+                const ctx = canvas.getContext('2d');
+                analyzeInterval = setInterval(() => {
+                    if(video.videoWidth > 0) {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        
+                        // Muestrear píxeles para sacar brillo promedio
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const data = imageData.data;
+                        let colorSum = 0;
+                        for(let i = 0; i < data.length; i += 4) {
+                            // Brillo aprox = R+G+B / 3
+                            colorSum += (data[i] + data[i+1] + data[i+2]) / 3;
+                        }
+                        const brightness = Math.floor(colorSum / (canvas.width * canvas.height));
+                        
+                        const overlay = document.getElementById('overlay');
+                        const warn = document.getElementById('bright-warn');
+                        
+                        if(brightness > 60) { // Buena luz
+                            overlay.classList.add('good-light');
+                            warn.style.display = 'none';
+                        } else { // Muy oscuro
+                            overlay.classList.remove('good-light');
+                            warn.style.display = 'block';
+                        }
+                    }
+                }, 500);
+
+            } catch (err) {
+                Swal.fire('Error', 'No se pudo acceder a la cámara. Revisa los permisos.', 'error');
+            }
+        }
+
+        function takePhoto() {
+            const canvas = document.getElementById('canvas-hid');
+            const video = document.getElementById('video-stream');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Comprimir a WEBP para ligereza en BD
+            const dataUrl = canvas.toDataURL('image/webp', 0.7);
+            
+            // Mostrar imagen capturada
+            const img = document.getElementById('img-perfil');
+            img.src = dataUrl;
+            img.style.display = 'block';
+            document.getElementById('cam-container').style.display = 'none';
+            document.getElementById('btn-take-foto').style.display = 'none';
+            
+            // Guardar blob para subir a supabase
+            canvas.toBlob((blob) => {
+                profilePhotoBlob = blob;
+            }, 'image/webp', 0.7);
+
+            // Detener cámara
+            clearInterval(analyzeInterval);
+            currentStream.getTracks().forEach(track => track.stop());
+        }
+
+        function validateStep2() {
+            if(!profilePhotoBlob) {
+                Swal.fire('Atención', 'Debes tomarte la foto de perfil primero.', 'warning');
+                return;
+            }
+            nextStep(2, 3);
+        }
+
+        // --- VALIDACIÓN DE JRV EN TIEMPO REAL ---
+        let jrvTimeout = null;
+        document.getElementById('r-jrv').addEventListener('input', (e) => {
+            clearTimeout(jrvTimeout);
+            const statusLabel = document.getElementById('jrv-status');
+            const jrv = e.target.value;
+            const centro = document.getElementById('r-centro').value;
+            
+            if(!jrv || !centro) {
+                statusLabel.innerText = '';
+                return;
+            }
+
+            statusLabel.innerText = "Verificando disponibilidad...";
+            statusLabel.style.color = "var(--text-muted)";
+
+            jrvTimeout = setTimeout(async () => {
+                const { data, error } = await window.db
+                    .from('usuarios') // Asumiendo que la JRV se aparta al registrar el usuario
+                    .select('nombre_completo')
+                    .eq('centro_asignado', centro)
+                    .eq('jrv', jrv)
+                    .maybeSingle();
+                
+                if(data) {
+                    statusLabel.innerText = `❌ JRV ya registrada por: ${data.nombre_completo}`;
+                    statusLabel.style.color = "var(--error)";
+                    document.getElementById('btn-submit-final').disabled = true;
+                } else {
+                    statusLabel.innerText = "✅ JRV Disponible en este centro";
+                    statusLabel.style.color = "var(--success)";
+                    document.getElementById('btn-submit-final').disabled = false;
+                }
+            }, 800);
+        });
+        
+        document.getElementById('r-centro').addEventListener('input', () => {
+            // Re-disparar validación si cambia el centro
+            document.getElementById('r-jrv').dispatchEvent(new Event('input'));
+        });
+
+        // --- SUBMIT FINAL (Subir Foto + Insertar Registro) ---
+        document.getElementById('form-3').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-final');
+            btn.disabled = true;
+            btn.innerText = "Subiendo datos...";
+
+            try {
+                // 1. Subir Foto a Storage
+                const fileName = `perfil_${Date.now()}.webp`;
+                const { data: uploadData, error: uploadError } = await window.db.storage
+                    .from('imagenes')
+                    .upload(fileName, profilePhotoBlob, { contentType: 'image/webp' });
+                
+                if (uploadError) throw uploadError;
+
+                // Obtener URL pública
+                const { data: { publicUrl } } = window.db.storage.from('imagenes').getPublicUrl(fileName);
+
+                // 2. Insertar Usuario
+                const datos = {
+                    nombre_completo: document.getElementById('r-nombre').value,
+                    telefono: document.getElementById('r-tel').value,
+                    dui: document.getElementById('r-dui').value,
+                    fecha_nacimiento: document.getElementById('r-fecha').value,
+                    email: document.getElementById('r-email').value,
+                    password: document.getElementById('r-pass').value,
+                    foto_perfil: publicUrl,
+                    departamento_asignado: document.getElementById('r-depto').value,
+                    municipio_asignado: document.getElementById('r-muni').value,
+                    distrito_asignado: document.getElementById('r-distrito').value,
+                    centro_asignado: document.getElementById('r-centro').value,
+                    jrv: parseInt(document.getElementById('r-jrv').value),
+                    estado_aprobacion: 'pendiente',
+                    es_superadmin: false
+                };
+
+                const { error: insertError } = await window.db.from('usuarios').insert([datos]);
+                if (insertError) throw insertError;
+
+                // 3. Registrar en Auditoría (Opcional, pero bueno tenerlo)
+                await window.db.from('auditorias').insert([{
+                    accion: 'NUEVO_DIGITADOR_REGISTRADO',
+                    detalles: { email: datos.email, jrv: datos.jrv, centro: datos.centro_asignado }
+                }]);
+
+                // 4. Mostrar Pantalla de Espera
+                nextStep(3, 4);
+
+            } catch (err) {
+                console.error(err);
+                Swal.fire('Error', 'Hubo un problema al procesar tu registro. Intenta de nuevo.', 'error');
+                btn.disabled = false;
+                btn.innerText = "Finalizar Registro";
+            }
+        });
+    </script>
+</body>
+</html>

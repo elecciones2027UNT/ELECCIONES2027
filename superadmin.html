@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Panel Superadmin - SV</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+    <style>
+        .tabs { display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; overflow-x: auto; }
+        .tab-btn { background: none; border: none; font-size: 1rem; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: var(--radius-md); transition: var(--transition); white-space: nowrap; }
+        .tab-btn.active { background: var(--text-main); color: white; }
+        .tab-btn:hover:not(.active) { background: #F3F4F6; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeUp 0.4s ease; }
+
+        .approval-card { display: flex; gap: 1rem; padding: 1.5rem; background: #fff; border-radius: var(--radius-md); border: 1px solid var(--card-border); align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; }
+        .approval-info { display: flex; gap: 1.5rem; align-items: center; }
+        .approval-img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid var(--card-border); }
+        .approval-details h3 { margin-bottom: 4px; }
+        .badge { font-size: 0.75rem; padding: 4px 8px; border-radius: 12px; font-weight: 600; background: #E5E7EB; color: #374151; }
+        
+        .audit-item { padding: 1rem; border-bottom: 1px solid var(--card-border); display: flex; gap: 1rem; align-items: flex-start; }
+        .audit-item.warning { border-left: 4px solid var(--error); background: #FEF2F2; }
+        .audit-time { font-size: 0.8rem; color: var(--text-muted); min-width: 80px; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            Centro de Mando Superadmin
+        </div>
+        <button class="btn btn-outline" style="width:auto; padding: 8px 16px;" onclick="logout()">Cerrar Sesión</button>
+    </nav>
+
+    <div class="container animate">
+        
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('aprobaciones')">Aprobaciones Pendientes</button>
+            <button class="tab-btn" onclick="switchTab('usuarios')">Gestión de Usuarios</button>
+            <button class="tab-btn" onclick="switchTab('auditoria')">Auditoría y Alertas</button>
+            <button class="tab-btn" onclick="switchTab('partidos')">Gestión de Partidos</button>
+        </div>
+
+        <!-- PESTAÑA: APROBACIONES -->
+        <div id="tab-aprobaciones" class="tab-content active">
+            <div class="card">
+                <h2>Digitadores en Espera</h2>
+                <p class="mb-3">Revisa las fotos y datos antes de darles acceso al sistema.</p>
+                
+                <div class="grid grid-2 mb-3">
+                    <select id="filter-distrito" onchange="loadPendientes()">
+                        <option value="">Filtrar por Distrito (Todos)</option>
+                        <option value="Santiago de María">Santiago de María</option>
+                        <option value="Alegría">Alegría</option>
+                        <option value="Berlín">Berlín</option>
+                        <option value="Mercedes Umaña">Mercedes Umaña</option>
+                        <option value="Jucuapa">Jucuapa</option>
+                        <option value="El Triunfo">El Triunfo</option>
+                        <option value="Estanzuelas">Estanzuelas</option>
+                        <option value="San Buenaventura">San Buenaventura</option>
+                        <option value="Nueva Granada">Nueva Granada</option>
+                    </select>
+                </div>
+
+                <div id="lista-pendientes">
+                    <!-- Se llena con JS -->
+                    <p class="text-center text-muted py-5">Cargando pendientes...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PESTAÑA: USUARIOS -->
+        <div id="tab-usuarios" class="tab-content">
+            <div class="card">
+                <h2>Gestión de Usuarios</h2>
+                <p class="mb-3">Administra los digitadores activos en el sistema. Puedes eliminarlos si ya no tienen autorización.</p>
+                
+                <div class="grid grid-2 mb-3">
+                    <select id="filter-distrito-users" onchange="loadUsuarios()">
+                        <option value="">Filtrar por Distrito (Todos)</option>
+                        <option value="Santiago de María">Santiago de María</option>
+                        <option value="Alegría">Alegría</option>
+                        <option value="Berlín">Berlín</option>
+                        <option value="Mercedes Umaña">Mercedes Umaña</option>
+                        <option value="Jucuapa">Jucuapa</option>
+                        <option value="El Triunfo">El Triunfo</option>
+                        <option value="Estanzuelas">Estanzuelas</option>
+                        <option value="San Buenaventura">San Buenaventura</option>
+                        <option value="Nueva Granada">Nueva Granada</option>
+                    </select>
+                </div>
+
+                <div id="lista-usuarios">
+                    <p class="text-center text-muted py-5">Cargando usuarios activos...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PESTAÑA: AUDITORÍA -->
+        <div id="tab-auditoria" class="tab-content">
+            <div class="card">
+                <h2>Registro de Actividad</h2>
+                <p class="mb-3">Monitoreo en tiempo real del sistema de transmisión y usuarios.</p>
+                
+                <div class="tabs" style="margin-bottom: 1rem; border-bottom: none;">
+                    <button class="tab-btn active" id="btn-aud-actas" onclick="loadAuditoria('NUEVA_ACTA')">Entradas de Actas</button>
+                    <button class="tab-btn" id="btn-aud-corr" onclick="loadAuditoria('ACTA_MODIFICADA')">Correcciones</button>
+                    <button class="tab-btn" id="btn-aud-gest" onclick="loadAuditoria('GESTION')">Aprobación / Eliminación</button>
+                </div>
+
+                <div style="max-height: 500px; overflow-y: auto; border: 1px solid var(--card-border); border-radius: var(--radius-md);">
+                    <div id="lista-auditoria">
+                        <!-- Se llena con JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PESTAÑA: PARTIDOS -->
+        <div id="tab-partidos" class="tab-content">
+            <div class="card">
+                <h2>Configuración de Partidos Políticos</h2>
+                <p class="mb-3">Edita el nombre del partido, el candidato y su fotografía. Aplica para cualquier tipo de elección.</p>
+                
+                <div id="lista-partidos" class="grid grid-2">
+                    <!-- Se llena con JS -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Inicializar EmailJS
+        (function() {
+            emailjs.init("RXRLMksBX-rYRwgd_");
+        })();
+
+        // Verificación de sesión Superadmin
+        const session = JSON.parse(localStorage.getItem('user_sv'));
+        if(!session || !session.es_superadmin) {
+            window.location.href = 'login.html';
+        }
+
+        function logout() {
+            localStorage.removeItem('user_sv');
+            window.location.href = 'login.html';
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            if(tabName === 'aprobaciones') loadPendientes();
+            if(tabName === 'usuarios') loadUsuarios();
+            if(tabName === 'auditoria') loadAuditoria('NUEVA_ACTA'); // Por defecto
+            if(tabName === 'partidos') loadPartidos();
+        }
+
+        // --- LÓGICA DE APROBACIONES ---
+        async function loadPendientes() {
+            const distrito = document.getElementById('filter-distrito').value;
+            let query = window.db.from('usuarios').select('*').eq('estado_aprobacion', 'pendiente');
+            
+            if(distrito) query = query.eq('distrito_asignado', distrito);
+
+            const { data, error } = await query;
+            const container = document.getElementById('lista-pendientes');
+            container.innerHTML = '';
+
+            if(data.length === 0) {
+                container.innerHTML = `<p class="text-center text-muted">No hay digitadores pendientes de aprobación.</p>`;
+                return;
+            }
+
+            data.forEach(user => {
+                container.innerHTML += `
+                    <div class="approval-card" id="user-${user.id}">
+                        <div class="approval-info">
+                            <img src="${user.foto_perfil || 'https://via.placeholder.com/80'}" class="approval-img" alt="Foto">
+                            <div class="approval-details">
+                                <h3>${user.nombre_completo}</h3>
+                                <p class="text-muted mb-1">${user.email} | DUI: ${user.dui || 'N/A'}</p>
+                                <div>
+                                    <span class="badge">${user.distrito_asignado}</span>
+                                    <span class="badge">${user.centro_asignado}</span>
+                                    <span class="badge" style="background:#DBEAFE; color:#1E40AF;">JRV: ${user.jrv}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn btn-outline" style="color:var(--error); border-color:var(--error);" onclick="rechazar('${user.id}')">Rechazar</button>
+                            <button class="btn btn-success" onclick="aprobar('${user.id}', '${user.nombre_completo}', '${user.email}', '${user.centro_asignado}', ${user.jrv}, '${user.password}')">Aprobar</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function aprobar(id, nombre, email, centro, jrv, pass) {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.innerText = "Aprobando...";
+
+            try {
+                const { error } = await window.db.from('usuarios').update({ estado_aprobacion: 'aprobado' }).eq('id', id);
+                if(error) throw error;
+
+                // Enviar Correo con EmailJS
+                await emailjs.send("service_ns3nblp", "template_2m2euba", {
+                    to_email: email,
+                    to_name: nombre,
+                    centro: centro,
+                    jrv: jrv,
+                    password: pass,
+                    mensaje_positivo: "¡Confiamos en ti para garantizar la transparencia de estas elecciones!"
+                });
+
+                // Registrar en Auditoría
+                await window.db.from('auditorias').insert([{
+                    usuario_id: session.id,
+                    accion: 'DIGITADOR_APROBADO',
+                    detalles: { aprobado_email: email, jrv: jrv }
+                }]);
+
+                Swal.fire('¡Aprobado!', 'El usuario ha sido aprobado y notificado.', 'success');
+                document.getElementById(`user-${id}`).remove();
+
+            } catch (err) {
+                console.error(err);
+                Swal.fire('Error', 'Hubo un problema. ¿Configuraste EmailJS?', 'error');
+                btn.disabled = false;
+                btn.innerText = "Aprobar";
+            }
+        }
+
+        async function rechazar(id) {
+            if(!confirm("¿Seguro que deseas rechazar este registro?")) return;
+            
+            await window.db.from('auditorias').insert([{
+                usuario_id: session.id,
+                accion: 'DIGITADOR_RECHAZADO',
+                detalles: { rechazado_id: id }
+            }]);
+
+            await window.db.from('usuarios').update({ estado_aprobacion: 'rechazado' }).eq('id', id);
+            document.getElementById(`user-${id}`).remove();
+        }
+
+        // --- LÓGICA DE USUARIOS ACTIVOS ---
+        async function loadUsuarios() {
+            const distrito = document.getElementById('filter-distrito-users').value;
+            let query = window.db.from('usuarios').select('*').eq('estado_aprobacion', 'aprobado').eq('es_superadmin', false);
+            
+            if(distrito) query = query.eq('distrito_asignado', distrito);
+
+            const { data, error } = await query;
+            const container = document.getElementById('lista-usuarios');
+            container.innerHTML = '';
+
+            if(data.length === 0) {
+                container.innerHTML = `<p class="text-center text-muted">No hay digitadores activos en este momento.</p>`;
+                return;
+            }
+
+            data.forEach(user => {
+                container.innerHTML += `
+                    <div class="approval-card" id="active-user-${user.id}">
+                        <div class="approval-info">
+                            <img src="${user.foto_perfil || 'https://via.placeholder.com/80'}" class="approval-img" alt="Foto">
+                            <div class="approval-details">
+                                <h3>${user.nombre_completo}</h3>
+                                <p class="text-muted mb-1">${user.email} | DUI: ${user.dui || 'N/A'}</p>
+                                <div>
+                                    <span class="badge">${user.distrito_asignado}</span>
+                                    <span class="badge">${user.centro_asignado}</span>
+                                    <span class="badge" style="background:#DBEAFE; color:#1E40AF;">JRV: ${user.jrv}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:10px;">
+                            <button class="btn btn-outline" style="color:var(--error); border-color:var(--error);" onclick="eliminarUsuario('${user.id}')">Eliminar del Sistema</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function eliminarUsuario(id) {
+            Swal.fire({
+                title: '¿Estás completamente seguro?',
+                text: "Si este usuario ya transmitió un acta, eliminarlo TAMBIÉN BORRARÁ SU ACTA Y SUS VOTOS debido a que están conectados.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar todo',
+                cancelButtonText: 'Cancelar'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    // Log elimination
+                    await window.db.from('auditorias').insert([{
+                        usuario_id: session.id,
+                        accion: 'DIGITADOR_ELIMINADO',
+                        detalles: { eliminado_id: id }
+                    }]);
+
+                    await window.db.from('usuarios').delete().eq('id', id);
+                    document.getElementById(`active-user-${id}`).remove();
+                    Swal.fire('Eliminado!', 'El usuario y toda su información ha sido eliminada de la base de datos.', 'success');
+                }
+            });
+        }
+
+        // --- LÓGICA DE AUDITORÍA ---
+        async function loadAuditoria(filtroAccion) {
+            // Actualizar botones de sub-tabs
+            document.getElementById('btn-aud-actas').classList.remove('active');
+            document.getElementById('btn-aud-corr').classList.remove('active');
+            document.getElementById('btn-aud-gest').classList.remove('active');
+            
+            if(filtroAccion === 'NUEVA_ACTA') document.getElementById('btn-aud-actas').classList.add('active');
+            if(filtroAccion === 'ACTA_MODIFICADA') document.getElementById('btn-aud-corr').classList.add('active');
+            if(filtroAccion === 'GESTION') document.getElementById('btn-aud-gest').classList.add('active');
+
+            let query = window.db
+                .from('auditorias')
+                .select('*, usuarios(nombre_completo, foto_perfil)')
+                .order('created_at', { ascending: false })
+                .limit(100);
+            
+            if (filtroAccion === 'GESTION') {
+                query = query.in('accion', ['DIGITADOR_APROBADO', 'DIGITADOR_ELIMINADO', 'DIGITADOR_RECHAZADO']);
+            } else if (filtroAccion) {
+                query = query.eq('accion', filtroAccion);
+            }
+
+            const { data, error } = await query;
+            const container = document.getElementById('lista-auditoria');
+            container.innerHTML = '';
+
+            if(!data || data.length === 0) {
+                container.innerHTML = `<p class="text-center text-muted" style="padding:2rem;">No hay registros de este tipo.</p>`;
+                return;
+            }
+
+            data.forEach(audit => {
+                const isWarning = audit.accion === 'ACTA_MODIFICADA' || audit.accion === 'DIGITADOR_ELIMINADO';
+                const date = new Date(audit.created_at);
+                const timeStr = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                const dayStr = date.toLocaleDateString();
+                
+                container.innerHTML += `
+                    <div class="audit-item ${isWarning ? 'warning' : ''}">
+                        <div class="audit-time">${dayStr}<br>${timeStr}</div>
+                        ${audit.usuarios?.foto_perfil ? `<img src="${audit.usuarios.foto_perfil}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">` : ''}
+                        <div>
+                            <strong>${audit.usuarios?.nombre_completo || 'Sistema'}</strong> 
+                            <span class="badge" style="margin-left:5px;">${audit.accion}</span>
+                            <p class="text-muted mt-1" style="font-size:0.85rem;">
+                                ${JSON.stringify(audit.detalles)}
+                            </p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // --- LÓGICA DE PARTIDOS ---
+        async function loadPartidos() {
+            const { data, error } = await window.db.from('partidos').select('*').order('id');
+            const container = document.getElementById('lista-partidos');
+            container.innerHTML = '';
+
+            data.forEach(p => {
+                container.innerHTML += `
+                    <div class="card" style="padding:1.5rem; margin-bottom:0; border-top: 4px solid ${p.color};">
+                        <h3 class="mb-2">${p.nombre} (${p.id})</h3>
+                        <label>Nombre del Candidato</label>
+                        <input type="text" id="cand-nom-${p.id}" value="${p.candidato_nombre || ''}" class="mb-2">
+                        
+                        <label>URL Foto del Candidato</label>
+                        <input type="text" id="cand-img-${p.id}" value="${p.candidato_foto || ''}" class="mb-2" placeholder="https://...">
+                        
+                        <button class="btn btn-outline" onclick="guardarPartido('${p.id}')">Guardar Cambios</button>
+                    </div>
+                `;
+            });
+        }
+
+        async function guardarPartido(id) {
+            const nombre = document.getElementById(`cand-nom-${id}`).value;
+            const foto = document.getElementById(`cand-img-${id}`).value;
+
+            const { error } = await window.db.from('partidos').update({
+                candidato_nombre: nombre,
+                candidato_foto: foto
+            }).eq('id', id);
+
+            if(error) {
+                Swal.fire('Error', 'No se pudo guardar.', 'error');
+            } else {
+                Swal.fire({ title: 'Guardado', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+            }
+        }
+
+        // Carga inicial
+        loadPendientes();
+    </script>
+</body>
+</html>

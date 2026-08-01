@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Panel Digitador - SV</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body style="display: none;" id="admin-body">
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="9" y1="21" x2="9" y2="9"></line>
+            </svg>
+            Digitador
+        </a>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <div id="user-badge-container" style="display: flex; align-items: center; gap: 8px;">
+                <img id="nav-foto" src=""
+                    style="width:32px; height:32px; border-radius:50%; object-fit:cover; display:none;">
+                <span id="user-email" class="user-badge">Cargando...</span>
+            </div>
+            <button id="btn-logout" class="btn btn-outline"
+                style="padding: 6px 12px; font-size: 0.85rem; width: auto;">Cerrar Sesión</button>
+        </div>
+    </nav>
+
+    <div class="container animate">
+        <header class="mb-3 text-center">
+            <div
+                style="display: inline-block; padding: 0.4rem 1rem; background: #F3F4F6; color: var(--text-main); border-radius: 20px; font-size: 0.75rem; font-weight: 700; margin-bottom: 1rem; letter-spacing: 0.05em; text-transform: uppercase;">
+                DIGITADOR AUTORIZADO
+            </div>
+            <h1>Ingreso de Resultados</h1>
+            <p>JRV Pre-asignada al momento del registro.</p>
+        </header>
+
+        <!-- PERFIL DEL DIGITADOR (CABECERA COMPACTA) -->
+        <div class="card"
+            style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 2rem; background: #fff; padding: 1.5rem; border-left: 5px solid var(--accent);">
+            <div style="flex-shrink: 0;">
+                <img id="perfil-foto" src=""
+                    style="display: none; width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid var(--card-border);">
+            </div>
+            <div style="flex-grow: 1;">
+                <h3 id="perfil-nombre" style="margin: 0 0 5px 0; font-size: 1.3rem;">Nombre del Digitador</h3>
+                <p class="text-muted" style="margin: 0; font-size: 0.9rem;">
+                    DUI: <span id="perfil-dui" style="font-weight: 600;">0000</span> |
+                    Centro: <span id="perfil-centro" style="font-weight: 600;">...</span> |
+                    Distrito: <span id="perfil-distrito" style="font-weight: 600;">...</span>
+                </p>
+            </div>
+            <div style="text-align: right; min-width: 100px;">
+                <label
+                    style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold;">JRV
+                    Asignada</label>
+                <div style="background: var(--accent); color: white; padding: 5px 15px; border-radius: var(--radius-sm); font-size: 1.6rem; font-weight: 800;"
+                    id="perfil-jrv">--</div>
+            </div>
+        </div>
+
+        <div class="grid grid-2" style="grid-template-columns: 1fr;">
+            <!-- FORMULARIO DE ACTA -->
+            <div class="card" id="card-acta">
+                <h2 class="mb-2">Conteo de Votos Válidos</h2>
+                <p class="text-muted mb-3">Ingresa cuidadosamente los votos de tu acta.</p>
+
+                <form id="acta-form">
+                    <input type="hidden" id="edit-acta-id" value="">
+
+                    <div class="votos-grid" id="partidos-votos-container">
+                        <div class="text-center text-muted py-5">Cargando partidos...</div>
+                    </div>
+
+                    <button type="submit" id="btn-submit" class="btn btn-success mt-3"
+                        style="padding: 1rem; width: 100%; font-size: 1.1rem;">
+                        Transmitir Acta Definitiva
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- MIS REGISTROS (Auditoria personal) -->
+        <div class="card mt-3">
+            <h2>Mi Acta Transmitida</h2>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>JRV</th>
+                            <th>Centro</th>
+                            <th>Hora Transmisión</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="user-actas-list">
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">Aún no has transmitido tu acta.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edición -->
+    <template id="modal-edit">
+        <label>Motivo de la corrección (Obligatorio)</label>
+        <textarea id="motivo-txt" class="form-control"
+            style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc;" rows="3"
+            placeholder="Ej: Error de dedo en los votos de X partido..."></textarea>
+        <p class="text-muted mt-1" style="font-size:0.8rem;">Esta acción quedará registrada en auditoría y notificará al
+            administrador central.</p>
+    </template>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+    <script src="admin.js"></script>
+</body>
+
+</html>
