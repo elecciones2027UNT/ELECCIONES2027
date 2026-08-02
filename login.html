@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -53,19 +53,37 @@
             const password = document.getElementById('password').value;
 
             try {
-                // 2. Consulta directa a TU tabla de usuarios
+                // 1. Iniciar sesión segura con Supabase Auth
+                const { data: authData, error: authError } = await window.db.auth.signInWithPassword({
+                    email: email,
+                    password: password
+                });
+
+                if (authError) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Fallo de Autenticación',
+                        text: authError.message, // Mostrar error real (ej. Invalid login credentials)
+                        confirmButtonColor: '#3b82f6'
+                    });
+                    btn.disabled = false; 
+                    btn.innerText = "Ingresar al Sistema";
+                    return;
+                }
+
+                // 2. Consulta a la tabla usuarios (ahora ligada al auth.user.id)
                 const { data, error } = await window.db
                     .from('usuarios')
                     .select('*')
-                    .eq('email', email)
-                    .eq('password', password)
-                    .maybeSingle(); // Retorna null si no hay coincidencia sin tirar error fuerte
+                    .eq('id', authData.user.id)
+                    .maybeSingle();
 
                 if (error) throw error;
 
                 if (data) {
                     // VERIFICAR ESTADO DE APROBACIÓN
                     if (!data.es_superadmin && data.estado_aprobacion !== 'aprobado') {
+                        await window.db.auth.signOut();
                         Swal.fire({
                             icon: 'warning',
                             title: 'Cuenta en Revisión',
@@ -73,7 +91,7 @@
                             confirmButtonColor: '#3b82f6'
                         });
                         btn.disabled = false; 
-                        btn.innerText = "Ingresar";
+                        btn.innerText = "Ingresar al Sistema";
                         return;
                     }
 
@@ -92,15 +110,9 @@
                     });
 
                 } else {
-                    // DATOS INCORRECTOS
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Acceso Denegado',
-                        text: 'El correo o la contraseña no coinciden con nuestros registros.',
-                        confirmButtonColor: '#3b82f6'
-                    });
+                    Swal.fire({ icon: 'error', title: 'Error', text: 'Usuario no encontrado en la base de datos pública.' });
                     btn.disabled = false; 
-                    btn.innerText = "Ingresar";
+                    btn.innerText = "Ingresar al Sistema";
                 }
 
             } catch (err) {

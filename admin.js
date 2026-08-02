@@ -1,7 +1,13 @@
 window.addEventListener('DOMContentLoaded', async () => {
     // 1. Verificación
     const userStr = localStorage.getItem('user_sv');
-    if (!userStr) { window.location.href = 'login.html'; return; }
+    const { data: { session } } = await window.db.auth.getSession();
+    
+    if (!userStr || !session) { 
+        localStorage.removeItem('user_sv');
+        window.location.href = 'login.html'; 
+        return; 
+    }
     let userData = JSON.parse(userStr);
 
     // Bloqueo estricto para superadmin
@@ -253,7 +259,8 @@ window.prepararEdicion = async (actaId) => {
     window.scrollTo({ top: document.getElementById('card-acta').offsetTop, behavior: 'smooth' });
 };
 
-document.getElementById('btn-logout').addEventListener('click', () => {
+document.getElementById('btn-logout').addEventListener('click', async () => {
+    await window.db.auth.signOut();
     localStorage.removeItem('user_sv');
     window.location.href = 'login.html';
 });

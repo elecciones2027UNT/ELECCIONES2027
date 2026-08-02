@@ -148,12 +148,22 @@
         })();
 
         // Verificación de sesión Superadmin
-        const session = JSON.parse(localStorage.getItem('user_sv'));
-        if(!session || !session.es_superadmin) {
-            window.location.href = 'login.html';
-        }
+        window.addEventListener('DOMContentLoaded', async () => {
+            const userStr = localStorage.getItem('user_sv');
+            const { data: { session } } = await window.db.auth.getSession();
+            
+            if (!userStr || !session) { 
+                localStorage.removeItem('user_sv');
+                window.location.href = 'login.html'; 
+                return; 
+            }
+            
+            const user = JSON.parse(userStr);
+            if (!user.es_superadmin) { window.location.href = 'admin.html'; return; }
+        });
 
-        function logout() {
+        async function logout() {
+            await window.db.auth.signOut();
             localStorage.removeItem('user_sv');
             window.location.href = 'login.html';
         }
@@ -204,14 +214,14 @@
                         </div>
                         <div style="display:flex; gap:10px;">
                             <button class="btn btn-outline" style="color:var(--error); border-color:var(--error);" onclick="rechazar('${user.id}')">Rechazar</button>
-                            <button class="btn btn-success" onclick="aprobar('${user.id}', '${user.nombre_completo}', '${user.email}', '${user.centro_asignado}', ${user.jrv}, '${user.password}')">Aprobar</button>
+                            <button class="btn btn-success" onclick="aprobar('${user.id}', '${user.nombre_completo}', '${user.email}', '${user.centro_asignado}', ${user.jrv})">Aprobar</button>
                         </div>
                     </div>
                 `;
             });
         }
 
-        async function aprobar(id, nombre, email, centro, jrv, pass) {
+        async function aprobar(id, nombre, email, centro, jrv) {
             const btn = event.target;
             btn.disabled = true;
             btn.innerText = "Aprobando...";
@@ -226,13 +236,14 @@
                     to_name: nombre,
                     centro: centro,
                     jrv: jrv,
-                    password: pass,
+                    password: "[La que elegiste en tu registro] - Por seguridad, tu contraseña está encriptada y no se comparte con nadie.",
                     mensaje_positivo: "¡Confiamos en ti para garantizar la transparencia de estas elecciones!"
                 });
 
                 // Registrar en Auditoría
+                const adminId = JSON.parse(localStorage.getItem('user_sv')).id;
                 await window.db.from('auditorias').insert([{
-                    usuario_id: session.id,
+                    usuario_id: adminId,
                     accion: 'DIGITADOR_APROBADO',
                     detalles: { aprobado_email: email, jrv: jrv }
                 }]);
@@ -251,8 +262,9 @@
         async function rechazar(id) {
             if(!confirm("¿Seguro que deseas rechazar este registro?")) return;
             
+            const adminId = JSON.parse(localStorage.getItem('user_sv')).id;
             await window.db.from('auditorias').insert([{
-                usuario_id: session.id,
+                usuario_id: adminId,
                 accion: 'DIGITADOR_RECHAZADO',
                 detalles: { rechazado_id: id }
             }]);
@@ -301,27 +313,53 @@
         }
 
         async function eliminarUsuario(id) {
+            // PRIMERA CONFIRMACIÓN
             Swal.fire({
                 title: '¿Estás completamente seguro?',
-                text: "Si este usuario ya transmitió un acta, eliminarlo TAMBIÉN BORRARÁ SU ACTA Y SUS VOTOS debido a que están conectados.",
+                text: "Si este usuario ya transmitió un acta, eliminarlo TAMBIÉN BORRARÁ SU ACTA Y SUS VOTOS permanentemente.",
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
                 cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Sí, eliminar todo',
+                confirmButtonText: 'Sí, eliminar',
                 cancelButtonText: 'Cancelar'
-            }).then(async (result) => {
+            }).then((result) => {
                 if (result.isConfirmed) {
-                    // Log elimination
-                    await window.db.from('auditorias').insert([{
-                        usuario_id: session.id,
-                        accion: 'DIGITADOR_ELIMINADO',
-                        detalles: { eliminado_id: id }
-                    }]);
+                    
+                    // SEGUNDA CONFIRMACIÓN DE SEGURIDAD
+                    Swal.fire({
+                        title: 'Confirmación Final',
+                        text: "Esta acción es IRREVERSIBLE. ¿Realmente deseas eliminar todos los rastros de este usuario?",
+                        icon: 'error',
+                        showCancelButton: true,
+                        confirmButtonColor: '#000',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'ELIMINAR DEFINITIVAMENTE',
+                        cancelButtonText: 'Me arrepentí'
+                    }).then(async (finalResult) => {
+                        if (finalResult.isConfirmed) {
+                            // Ejecutar la función segura en el servidor
+                            const { error } = await window.db.rpc('eliminar_digitador', { target_user_id: id });
 
-                    await window.db.from('usuarios').delete().eq('id', id);
-                    document.getElementById(`active-user-${id}`).remove();
-                    Swal.fire('Eliminado!', 'El usuario y toda su información ha sido eliminada de la base de datos.', 'success');
+                            if (error) {
+                                console.error(error);
+                                Swal.fire('Error', 'No se pudo eliminar al usuario. ' + error.message, 'error');
+                                return;
+                            }
+
+                            // Log elimination in auditorias
+                            const adminId = JSON.parse(localStorage.getItem('user_sv')).id;
+                            await window.db.from('auditorias').insert([{
+                                usuario_id: adminId,
+                                accion: 'DIGITADOR_ELIMINADO',
+                                detalles: { eliminado_id: id }
+                            }]);
+
+                            // Remover visualmente
+                            document.getElementById(`active-user-${id}`).remove();
+                            Swal.fire('¡Eliminado!', 'El usuario y toda su información han sido borrados de raíz.', 'success');
+                        }
+                    });
                 }
             });
         }

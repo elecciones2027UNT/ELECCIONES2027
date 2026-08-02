@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -251,7 +251,7 @@
                 
                 // Empezar análisis de brillo
                 const canvas = document.getElementById('canvas-hid');
-                const ctx = canvas.getContext('2d');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 analyzeInterval = setInterval(() => {
                     if(video.videoWidth > 0) {
                         canvas.width = video.videoWidth;
@@ -292,7 +292,7 @@
             
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
-            const ctx = canvas.getContext('2d');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             
             // Comprimir a WEBP para ligereza en BD
@@ -372,8 +372,28 @@
             btn.innerText = "Subiendo datos...";
 
             try {
-                // 1. Subir Foto a Storage
-                const fileName = `perfil_${Date.now()}.webp`;
+                // 1. Crear usuario seguro en Supabase Auth
+                const email = document.getElementById('r-email').value;
+                const password = document.getElementById('r-pass').value;
+
+                if (password.length < 6) {
+                    Swal.fire('Contraseña muy corta', 'Por seguridad, la contraseña debe tener al menos 6 caracteres.', 'warning');
+                    btn.disabled = false;
+                    btn.innerText = "Finalizar Registro";
+                    return;
+                }
+
+                const { data: authData, error: authError } = await window.db.auth.signUp({
+                    email: email,
+                    password: password
+                });
+
+                if (authError) throw authError;
+
+                const userId = authData.user.id;
+
+                // 2. Subir Foto a Storage
+                const fileName = `perfil_${userId}.webp`;
                 const { data: uploadData, error: uploadError } = await window.db.storage
                     .from('imagenes')
                     .upload(fileName, profilePhotoBlob, { contentType: 'image/webp' });
@@ -383,14 +403,14 @@
                 // Obtener URL pública
                 const { data: { publicUrl } } = window.db.storage.from('imagenes').getPublicUrl(fileName);
 
-                // 2. Insertar Usuario
+                // 3. Insertar Perfil Público (Sin la contraseña, ya está segura)
                 const datos = {
+                    id: userId,
                     nombre_completo: document.getElementById('r-nombre').value,
                     telefono: document.getElementById('r-tel').value,
                     dui: document.getElementById('r-dui').value,
                     fecha_nacimiento: document.getElementById('r-fecha').value,
-                    email: document.getElementById('r-email').value,
-                    password: document.getElementById('r-pass').value,
+                    email: email,
                     foto_perfil: publicUrl,
                     departamento_asignado: document.getElementById('r-depto').value,
                     municipio_asignado: document.getElementById('r-muni').value,
@@ -404,18 +424,19 @@
                 const { error: insertError } = await window.db.from('usuarios').insert([datos]);
                 if (insertError) throw insertError;
 
-                // 3. Registrar en Auditoría (Opcional, pero bueno tenerlo)
-                await window.db.from('auditorias').insert([{
-                    accion: 'NUEVO_DIGITADOR_REGISTRADO',
-                    detalles: { email: datos.email, jrv: datos.jrv, centro: datos.centro_asignado }
-                }]);
+                // Cierra la sesión recién creada automáticamente (porque debe esperar aprobación)
+                await window.db.auth.signOut();
 
                 // 4. Mostrar Pantalla de Espera
                 nextStep(3, 4);
 
             } catch (err) {
                 console.error(err);
-                Swal.fire('Error', 'Hubo un problema al procesar tu registro. Intenta de nuevo.', 'error');
+                let msg = err.message || 'Hubo un problema al procesar tu registro. Intenta de nuevo.';
+                if (msg.includes('already registered') || msg.includes('User already exists')) {
+                    msg = 'El correo electrónico ya se encuentra registrado en el sistema.';
+                }
+                Swal.fire('Error en el Registro', msg, 'error');
                 btn.disabled = false;
                 btn.innerText = "Finalizar Registro";
             }
