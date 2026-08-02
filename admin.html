@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 
 <head>
@@ -33,7 +33,7 @@
     <div class="container animate">
         <header class="mb-3 text-center">
             <div
-                style="display: inline-block; padding: 0.4rem 1rem; background: #F3F4F6; color: var(--text-main); border-radius: 20px; font-size: 0.75rem; font-weight: 700; margin-bottom: 1rem; letter-spacing: 0.05em; text-transform: uppercase;">
+                style="display: inline-block; padding: 0.4rem 1rem; background: rgba(255,255,255,0.1); color: var(--text-main); border-radius: 20px; font-size: 0.75rem; font-weight: 700; margin-bottom: 1rem; letter-spacing: 0.05em; text-transform: uppercase;">
                 DIGITADOR AUTORIZADO
             </div>
             <h1>Ingreso de Resultados</h1>
@@ -42,7 +42,7 @@
 
         <!-- PERFIL DEL DIGITADOR (CABECERA COMPACTA) -->
         <div class="card"
-            style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 2rem; background: #fff; padding: 1.5rem; border-left: 5px solid var(--accent);">
+            style="display: flex; gap: 1.5rem; align-items: center; margin-bottom: 2rem; background: var(--card-bg); padding: 1.5rem; border-left: 5px solid var(--accent);">
             <div style="flex-shrink: 0;">
                 <img id="perfil-foto" src=""
                     style="display: none; width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid var(--card-border);">
@@ -113,7 +113,7 @@
     <template id="modal-edit">
         <label>Motivo de la corrección (Obligatorio)</label>
         <textarea id="motivo-txt" class="form-control"
-            style="width:100%; padding:10px; border-radius:8px; border:1px solid #ccc;" rows="3"
+            style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--card-border);" rows="3"
             placeholder="Ej: Error de dedo en los votos de X partido..."></textarea>
         <p class="text-muted mt-1" style="font-size:0.8rem;">Esta acción quedará registrada en auditoría y notificará al
             administrador central.</p>

@@ -14,20 +14,20 @@
     <style>
         .tabs { display: flex; gap: 1rem; margin-bottom: 2rem; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; overflow-x: auto; }
         .tab-btn { background: none; border: none; font-size: 1rem; font-weight: 600; color: var(--text-muted); cursor: pointer; padding: 0.5rem 1rem; border-radius: var(--radius-md); transition: var(--transition); white-space: nowrap; }
-        .tab-btn.active { background: var(--text-main); color: white; }
-        .tab-btn:hover:not(.active) { background: #F3F4F6; }
+        .tab-btn.active { background: var(--text-main); color: var(--bg-body); }
+        .tab-btn:hover:not(.active) { background: rgba(255,255,255,0.05); }
         
         .tab-content { display: none; }
         .tab-content.active { display: block; animation: fadeUp 0.4s ease; }
 
-        .approval-card { display: flex; gap: 1rem; padding: 1.5rem; background: #fff; border-radius: var(--radius-md); border: 1px solid var(--card-border); align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; }
+        .approval-card { display: flex; gap: 1rem; padding: 1.5rem; background: var(--card-bg); border-radius: var(--radius-md); border: 1px solid var(--card-border); align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; }
         .approval-info { display: flex; gap: 1.5rem; align-items: center; }
         .approval-img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid var(--card-border); }
         .approval-details h3 { margin-bottom: 4px; }
-        .badge { font-size: 0.75rem; padding: 4px 8px; border-radius: 12px; font-weight: 600; background: #E5E7EB; color: #374151; }
+        .badge { font-size: 0.75rem; padding: 4px 8px; border-radius: 12px; font-weight: 600; background: rgba(255,255,255,0.1); color: var(--text-main); }
         
         .audit-item { padding: 1rem; border-bottom: 1px solid var(--card-border); display: flex; gap: 1rem; align-items: flex-start; }
-        .audit-item.warning { border-left: 4px solid var(--error); background: #FEF2F2; }
+        .audit-item.warning { border-left: 4px solid var(--error); background: rgba(239, 68, 68, 0.15); }
         .audit-time { font-size: 0.8rem; color: var(--text-muted); min-width: 80px; }
     </style>
 </head>
@@ -198,7 +198,7 @@
                                 <div>
                                     <span class="badge">${user.distrito_asignado}</span>
                                     <span class="badge">${user.centro_asignado}</span>
-                                    <span class="badge" style="background:#DBEAFE; color:#1E40AF;">JRV: ${user.jrv}</span>
+                                    <span class="badge" style="background:rgba(56, 189, 248, 0.2); color:var(--accent);">JRV: ${user.jrv}</span>
                                 </div>
                             </div>
                         </div>
@@ -288,7 +288,7 @@
                                 <div>
                                     <span class="badge">${user.distrito_asignado}</span>
                                     <span class="badge">${user.centro_asignado}</span>
-                                    <span class="badge" style="background:#DBEAFE; color:#1E40AF;">JRV: ${user.jrv}</span>
+                                    <span class="badge" style="background:rgba(56, 189, 248, 0.2); color:var(--accent);">JRV: ${user.jrv}</span>
                                 </div>
                             </div>
                         </div>
@@ -390,13 +390,23 @@
                 container.innerHTML += `
                     <div class="card" style="padding:1.5rem; margin-bottom:0; border-top: 4px solid ${p.color};">
                         <h3 class="mb-2">${p.nombre} (${p.id})</h3>
-                        <label>Nombre del Candidato</label>
-                        <input type="text" id="cand-nom-${p.id}" value="${p.candidato_nombre || ''}" class="mb-2">
+                        <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
+                            ${p.candidato_foto ? `<img src="${p.candidato_foto}" id="preview-${p.id}" style="width:55px;height:55px;border-radius:50%;object-fit:cover; border:2px solid ${p.color};">` : `<img id="preview-${p.id}" style="width:55px;height:55px;border-radius:50%;object-fit:cover;display:none; border:2px solid ${p.color};">`}
+                            <div style="flex-grow:1;">
+                                <label style="margin-bottom:4px; font-weight:600; font-size:0.8rem; color:var(--text-muted);">Nombre del Candidato</label>
+                                <input type="text" id="cand-nom-${p.id}" value="${p.candidato_nombre || ''}" style="width:100%; padding:8px; border:1px solid var(--card-border); border-radius:4px;">
+                            </div>
+                        </div>
                         
-                        <label>URL Foto del Candidato</label>
-                        <input type="text" id="cand-img-${p.id}" value="${p.candidato_foto || ''}" class="mb-2" placeholder="https://...">
+                        <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; margin-bottom:12px; border:1px dashed var(--card-border);">
+                            <label style="margin-bottom:4px; font-weight:600; font-size:0.8rem; color:var(--text-main);">Opción 1: Subir Foto</label>
+                            <input type="file" id="cand-file-${p.id}" accept="image/*" style="width:100%; font-size:0.85rem;" onchange="subirFotoPartido(event, '${p.id}')">
+                        </div>
                         
-                        <button class="btn btn-outline" onclick="guardarPartido('${p.id}')">Guardar Cambios</button>
+                        <label style="margin-bottom:4px; font-weight:600; font-size:0.8rem; color:var(--text-main);">Opción 2: URL de la Foto Directa</label>
+                        <input type="text" id="cand-img-${p.id}" value="${p.candidato_foto || ''}" class="mb-3" style="width:100%; padding:8px; border:1px solid var(--card-border); border-radius:4px;" placeholder="https://...">
+                        
+                        <button class="btn btn-outline" style="width:100%; background:var(--accent); color:white;" onclick="guardarPartido('${p.id}')">Guardar Cambios</button>
                     </div>
                 `;
             });
@@ -405,6 +415,11 @@
         async function guardarPartido(id) {
             const nombre = document.getElementById(`cand-nom-${id}`).value;
             const foto = document.getElementById(`cand-img-${id}`).value;
+
+            const btn = event.target;
+            const originalText = btn.innerText;
+            btn.innerText = 'Guardando...';
+            btn.disabled = true;
 
             const { error } = await window.db.from('partidos').update({
                 candidato_nombre: nombre,
@@ -415,6 +430,53 @@
                 Swal.fire('Error', 'No se pudo guardar.', 'error');
             } else {
                 Swal.fire({ title: 'Guardado', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+                // Actualizar la preview
+                const preview = document.getElementById(`preview-${id}`);
+                if (foto) {
+                    preview.src = foto;
+                    preview.style.display = 'block';
+                }
+            }
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+
+        async function subirFotoPartido(event, id) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const btnGuardar = document.querySelector(`button[onclick="guardarPartido('${id}')"]`);
+            const prevText = btnGuardar.innerText;
+            btnGuardar.innerText = 'Subiendo imagen...';
+            btnGuardar.disabled = true;
+
+            try {
+                const fileExt = file.name.split('.').pop();
+                const fileName = `candidato_${id}_${Date.now()}.${fileExt}`;
+                
+                const { data, error } = await window.db.storage.from('imagenes').upload(fileName, file);
+
+                if (error) throw error;
+
+                const { data: publicUrlData } = window.db.storage.from('imagenes').getPublicUrl(fileName);
+                const publicUrl = publicUrlData.publicUrl;
+
+                // Actualizar el campo de texto con la nueva URL
+                document.getElementById(`cand-img-${id}`).value = publicUrl;
+                
+                // Actualizar la preview
+                const preview = document.getElementById(`preview-${id}`);
+                preview.src = publicUrl;
+                preview.style.display = 'block';
+
+                Swal.fire({title: 'Imagen subida', text: 'Haz clic en Guardar Cambios para finalizar', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 3000});
+
+            } catch (err) {
+                console.error(err);
+                Swal.fire('Error', 'No se pudo subir la imagen. Verifica que el bucket "imagenes" exista y tenga permisos públicos.', 'error');
+            } finally {
+                btnGuardar.innerText = prevText;
+                btnGuardar.disabled = false;
             }
         }
 
@@ -423,3 +485,5 @@
     </script>
 </body>
 </html>
+
+

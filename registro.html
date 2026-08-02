@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -20,7 +20,7 @@
             height: 2px; background: var(--card-border); z-index: 1; transform: translateY(-50%);
         }
         .step-indicator {
-            width: 30px; height: 30px; border-radius: 50%; background: #fff;
+            width: 30px; height: 30px; border-radius: 50%; background: var(--bg-body);
             border: 2px solid var(--card-border); display: flex; align-items: center; justify-content: center;
             font-weight: bold; font-size: 0.8rem; color: var(--text-muted); z-index: 2;
             transition: var(--transition);
@@ -30,7 +30,7 @@
 
         .camera-container {
             position: relative; width: 100%; max-width: 400px; margin: 0 auto;
-            border-radius: var(--radius-md); overflow: hidden; background: #000; aspect-ratio: 4/3;
+            border-radius: var(--radius-md); overflow: hidden; background: rgba(0,0,0,0.5); aspect-ratio: 4/3;
         }
         #video-stream { width: 100%; height: 100%; object-fit: cover; }
         

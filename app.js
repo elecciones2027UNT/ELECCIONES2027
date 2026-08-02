@@ -30,13 +30,20 @@ let lastActasCount = 0;
 
 async function iniciarDashboard() {
     configurarGraficos();
+
+    // Cargar configuración de partidos desde la base de datos para usar las fotos/nombres configurados en Superadmin
+    const { data: dbPartidos, error } = await window.db.from('partidos').select('*').order('id');
+    if (!error && dbPartidos && dbPartidos.length > 0) {
+        window.PARTIDOS = window.PARTIDOS.map(p => { const dbP = dbPartidos.find(x => x.id === p.id); return dbP ? {...p, ...dbP} : p; });
+    }
+
     await cargarDatos();
 
     // Configuración de Supabase Realtime para saturar de información viva
     window.db
         .channel('db-changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'votos' }, cargarDatos)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'actas' }, cargarDatos)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'votos' }, () => { cargarDatos(false); })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'actas' }, () => { cargarDatos(false); })
         .subscribe();
 }
 
@@ -195,13 +202,13 @@ function actualizarGraficos(datos, totalVotos) {
 function actualizarRanking(datos) {
     const lista = document.getElementById('ranking-list');
     lista.innerHTML = datos.map((p, i) => `
-        <div style="display:flex; justify-content:space-between; padding:12px; margin-bottom:8px; background:#f8fafc; border-radius:8px; border-left:4px solid ${p.color};">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <span style="font-weight:bold; font-size:1.1rem; width:20px;">${i + 1}</span>
-                ${p.candidato_foto ? `<img src="${p.candidato_foto}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;">` : ''}
-                <span style="font-weight:600;">${p.nombre}</span>
+        <div style="display:flex; justify-content:space-between; padding:12px 16px; background:rgba(255,255,255,0.03); border-radius:12px; border:1px solid var(--card-border); border-left: 4px solid ${p.color}; transition:var(--transition); align-items:center;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-weight:800; font-size:1.1rem; color:var(--text-muted); width:24px;">${i + 1}</span>
+                ${p.candidato_foto ? `<img src="${p.candidato_foto}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid ${p.color};">` : ''}
+                <span style="font-weight:600; font-size:1.05rem; color:var(--text-main);">${p.nombre}</span>
             </div>
-            <span style="font-size:1.2rem; font-weight:800; color:var(--text-main);">${p.total.toLocaleString()}</span>
+            <span style="font-size:1.3rem; font-weight:800; color:var(--text-main);">${p.total.toLocaleString()}</span>
         </div>
     `).join('');
 }
@@ -216,8 +223,8 @@ function actualizarFeed(actas) {
     feed.innerHTML = actas.map(a => {
         const timeStr = new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const statusBadge = a.es_modificada
-            ? `<span style="font-size:0.7rem; background:#FEF2F2; color:#DC2626; padding:2px 6px; border-radius:10px;">ACTA CORREGIDA</span>`
-            : `<span style="font-size:0.7rem; background:#ECFDF5; color:#10B981; padding:2px 6px; border-radius:10px;">PROCESADA</span>`;
+            ? `<span style="font-size:0.7rem; font-weight:700; background:rgba(239, 68, 68, 0.15); color:#FCA5A5; padding:4px 8px; border-radius:12px; border: 1px solid rgba(239, 68, 68, 0.3);">ACTA CORREGIDA</span>`
+            : `<span style="font-size:0.7rem; font-weight:700; background:rgba(16, 185, 129, 0.15); color:#6EE7B7; padding:4px 8px; border-radius:12px; border: 1px solid rgba(16, 185, 129, 0.3);">PROCESADA</span>`;
 
         return `
         <div class="feed-item">
