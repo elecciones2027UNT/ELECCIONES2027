@@ -1,60 +1,130 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Registro Multistep - SV</title>
     <link rel="stylesheet" href="style.css">
-    
+
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase.js"></script>
 
-    <style>
-        .step { display: none; }
-        .step.active { display: block; animation: fadeUp 0.4s ease; }
-        
-        .progress-container { display: flex; justify-content: space-between; margin-bottom: 2rem; position: relative; }
-        .progress-container::before {
-            content: ''; position: absolute; top: 50%; left: 0; right: 0;
-            height: 2px; background: var(--card-border); z-index: 1; transform: translateY(-50%);
-        }
-        .step-indicator {
-            width: 30px; height: 30px; border-radius: 50%; background: var(--bg-body);
-            border: 2px solid var(--card-border); display: flex; align-items: center; justify-content: center;
-            font-weight: bold; font-size: 0.8rem; color: var(--text-muted); z-index: 2;
-            transition: var(--transition);
-        }
-        .step-indicator.completed { background: var(--success); border-color: var(--success); color: white; }
-        .step-indicator.current { border-color: var(--accent); color: var(--accent); }
+    <!-- MediaPipe Face Mesh -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"
+        crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 
-        .camera-container {
-            position: relative; width: 100%; max-width: 400px; margin: 0 auto;
-            border-radius: var(--radius-md); overflow: hidden; background: rgba(0,0,0,0.5); aspect-ratio: 4/3;
-        }
-        #video-stream { width: 100%; height: 100%; object-fit: cover; }
-        
-        /* Overlay cinematográfico para el rostro */
-        .face-overlay {
-            position: absolute; top: 15%; left: 25%; width: 50%; height: 70%;
-            border: 2px dashed rgba(255,255,255,0.5); border-radius: 50% 50% 40% 40%;
-            pointer-events: none; transition: var(--transition);
-        }
-        .face-overlay.good-light { border-color: #10B981; border-style: solid; box-shadow: 0 0 20px rgba(16, 185, 129, 0.4); }
-        
-        .brightness-warning {
-            position: absolute; bottom: 10px; left: 0; right: 0; text-align: center;
-            color: #fff; background: rgba(239, 68, 68, 0.8); font-size: 0.8rem; padding: 4px;
+    <style>
+        .step {
             display: none;
         }
-        .captured-img { width: 100%; max-width: 200px; border-radius: var(--radius-md); margin-top: 10px; border: 2px solid var(--success); display: none; }
+
+        .step.active {
+            display: block;
+            animation: fadeUp 0.4s ease;
+        }
+
+        .progress-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .progress-container::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--card-border);
+            z-index: 1;
+            transform: translateY(-50%);
+        }
+
+        .step-indicator {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--bg-body);
+            border: 2px solid var(--card-border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            z-index: 2;
+            transition: var(--transition);
+        }
+
+        .step-indicator.completed {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        .step-indicator.current {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .camera-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.5);
+            aspect-ratio: 4/3;
+        }
+
+        #video-stream {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #output_canvas {
+            transform: scaleX(-1);
+            /* Espejo para la cámara frontal */
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #face-status {
+            z-index: 2;
+        }
+
+        .captured-img {
+            width: 100%;
+            max-width: 200px;
+            border-radius: var(--radius-md);
+            margin-top: 10px;
+            border: 2px solid var(--success);
+            display: none;
+        }
     </style>
 </head>
+
 <body class="flex-center">
 
     <div class="container" style="max-width: 600px;">
         <div class="card">
-            
+
             <div class="progress-container">
                 <div class="step-indicator current" id="ind-1">1</div>
                 <div class="step-indicator" id="ind-2">2</div>
@@ -71,23 +141,29 @@
                 <form id="form-1">
                     <label>Nombre Completo</label>
                     <input type="text" id="r-nombre" required>
-                    
+
                     <div class="grid grid-2">
                         <div>
                             <label>Teléfono</label>
-                            <input type="text" id="r-tel" required>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <input type="text" value="+503" disabled style="width: 70px; text-align: center; background: var(--bg-body); color: var(--text-muted); cursor: not-allowed; padding-left: 0; padding-right: 0;">
+                                <input type="text" id="r-tel" placeholder="0000 0000" maxlength="9" pattern="^[0-9]{4} [0-9]{4}$" title="El teléfono debe tener 8 números (ej. 7000 0000)" style="flex: 1;" required>
+                            </div>
                         </div>
                         <div>
                             <label>DUI (00000000-0)</label>
-                            <input type="text" id="r-dui" required>
+                            <input type="text" id="r-dui" placeholder="00000000-0" maxlength="10" pattern="^[0-9]{8}-[0-9]{1}$" title="El DUI debe tener 9 números (ej. 12345678-9)" required>
                         </div>
                     </div>
 
                     <label>Fecha de Nacimiento</label>
-                    <input type="date" id="r-fecha" style="width: 100%; padding: 0.75rem; border: 1px solid var(--card-border); border-radius: var(--radius-md);" required>
+                    <input type="date" id="r-fecha"
+                        style="width: 100%; padding: 0.75rem; border: 1px solid var(--card-border); border-radius: var(--radius-md);"
+                        required>
 
                     <button type="button" class="btn mt-2" onclick="nextStep(1, 2)">Siguiente Paso →</button>
-                    <div class="text-center mt-2"><a href="login.html" class="text-muted" style="text-decoration:none;">← Cancelar</a></div>
+                    <div class="text-center mt-2"><a href="login.html" class="text-muted"
+                            style="text-decoration:none;">← Cancelar</a></div>
                 </form>
             </div>
 
@@ -101,7 +177,7 @@
                     <div class="grid grid-2 mb-2">
                         <div>
                             <label>Correo Electrónico</label>
-                            <input type="email" id="r-email" required>
+                            <input type="email" id="r-email" required pattern=".+@.+\..+" title="Debe ser un correo válido con @ y dominio (ej. usuario@gmail.com)">
                         </div>
                         <div>
                             <label>Contraseña</label>
@@ -110,23 +186,30 @@
                     </div>
 
                     <hr>
-                    
+
                     <div class="text-center mb-2">
                         <label>Captura de Rostro (Perfil)</label>
-                        <p class="text-muted" style="font-size:0.8rem; margin-bottom:10px;">Encuadra tu rostro en el óvalo verde. Debe haber buena iluminación.</p>
-                        
+                        <p class="text-muted" style="font-size:0.8rem; margin-bottom:10px;" id="cam-instructions">
+                            Permanece completamente quieto y frente a la cámara.</p>
+
                         <div class="camera-container" id="cam-container">
-                            <video id="video-stream" autoplay playsinline></video>
-                            <div class="face-overlay" id="overlay"></div>
-                            <div class="brightness-warning" id="bright-warn">¡Muy oscuro! Busca mejor luz</div>
+                            <video id="video-stream" autoplay playsinline
+                                style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;"></video>
+                            <canvas id="output_canvas"></canvas>
+                            <div id="face-status"
+                                style="position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: #fff; font-size: 0.9rem; padding: 6px; background: rgba(0,0,0,0.6); display: none;">
+                                Buscando rostro...</div>
                         </div>
-                        
+
                         <canvas id="canvas-hid" style="display:none;"></canvas>
                         <img id="img-perfil" class="captured-img mx-auto">
-                        
-                        <div class="grid grid-2 mt-2">
-                            <button type="button" class="btn btn-outline" id="btn-start-cam" onclick="startCamera()">Activar Cámara</button>
-                            <button type="button" class="btn btn-success" id="btn-take-foto" onclick="takePhoto()" disabled>Tomar Foto</button>
+
+                        <div class="mt-2"
+                            style="display:flex; justify-content:center; align-items:center; gap:10px; min-height: 45px;">
+                            <button type="button" class="btn btn-outline" id="btn-start-cam"
+                                onclick="startCamera()">Activar Cámara</button>
+                            <button type="button" class="btn btn-success" id="btn-take-foto" onclick="takePhoto()"
+                                style="display:none;" disabled>Tomar Foto</button>
                         </div>
                     </div>
 
@@ -186,14 +269,17 @@
             <!-- PASO 4: ESPERA -->
             <div class="step" id="step-4">
                 <div class="text-center" style="padding: 2rem 0;">
-                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:1rem; animation: pulse 2s infinite;">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round"
+                        style="margin-bottom:1rem; animation: pulse 2s infinite;">
                         <circle cx="12" cy="12" r="10"></circle>
                         <polyline points="12 6 12 12 16 14"></polyline>
                     </svg>
                     <h1 style="font-size: 1.8rem;">Registro en Revisión</h1>
-                    <p class="mt-2">Tus datos han sido enviados exitosamente. Tu cuenta está en espera de ser aprobada por el Administrador General.</p>
+                    <p class="mt-2">Tus datos han sido enviados exitosamente. Tu cuenta está en espera de ser aprobada
+                        por el Administrador General.</p>
                     <p class="mt-2 text-muted">Recibirás un correo electrónico cuando tu cuenta esté activada.</p>
-                    
+
                     <button class="btn mt-3" onclick="window.location.href='login.html'">Ir al Login</button>
                 </div>
             </div>
@@ -205,7 +291,24 @@
         // Variables globales
         let currentStream = null;
         let profilePhotoBlob = null;
-        let analyzeInterval = null;
+        let faceMesh = null;
+        let camera = null;
+        let stableFramesCount = 0;
+        let lastFaceCenter = null;
+        const MOVEMENT_THRESHOLD = 0.05; // Umbral de movimiento brusco
+        const REQUIRED_STABLE_FRAMES = 15; // Frames necesarios quieto
+
+        // Auto-formato de Teléfono (0000 0000)
+        document.getElementById('r-tel').addEventListener('input', function (e) {
+            let value = e.target.value.replace(/\D/g, ''); // Quitar no numéricos
+            if (value.length > 8) {
+                value = value.substring(0, 8);
+            }
+            if (value.length > 4) {
+                value = value.substring(0, 4) + ' ' + value.substring(4);
+            }
+            e.target.value = value;
+        });
 
         // Auto-formato de DUI (00000000-0)
         document.getElementById('r-dui').addEventListener('input', function (e) {
@@ -219,13 +322,13 @@
         // --- NAVEGACIÓN MULTISTEP ---
         function nextStep(current, next) {
             const form = document.getElementById(`form-${current}`);
-            if(!form.checkValidity()) {
+            if (!form.checkValidity()) {
                 form.reportValidity();
                 return;
             }
             document.getElementById(`step-${current}`).classList.remove('active');
             document.getElementById(`step-${next}`).classList.add('active');
-            
+
             document.getElementById(`ind-${current}`).classList.add('completed');
             document.getElementById(`ind-${current}`).classList.remove('current');
             document.getElementById(`ind-${next}`).classList.add('current');
@@ -234,89 +337,178 @@
         function prevStep(current, prev) {
             document.getElementById(`step-${current}`).classList.remove('active');
             document.getElementById(`step-${prev}`).classList.add('active');
-            
+
             document.getElementById(`ind-${current}`).classList.remove('current');
             document.getElementById(`ind-${prev}`).classList.remove('completed');
             document.getElementById(`ind-${prev}`).classList.add('current');
         }
 
-        // --- CÁMARA Y BRILLO ---
+        // --- CÁMARA Y RECONOCIMIENTO FACIAL ---
+        function onResults(results) {
+            const canvasElement = document.getElementById('output_canvas');
+            const canvasCtx = canvasElement.getContext('2d');
+            const statusDiv = document.getElementById('face-status');
+            const btnFoto = document.getElementById('btn-take-foto');
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const landmarks = results.multiFaceLandmarks[0];
+
+                // Calcular centro del rostro (ej. punto de la nariz, índice 1)
+                const nose = landmarks[1];
+                let moved = false;
+
+                if (lastFaceCenter) {
+                    const dx = nose.x - lastFaceCenter.x;
+                    const dy = nose.y - lastFaceCenter.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance > MOVEMENT_THRESHOLD) {
+                        moved = true;
+                    }
+                }
+                lastFaceCenter = { x: nose.x, y: nose.y };
+
+                if (moved) {
+                    stableFramesCount = 0;
+                    statusDiv.innerText = "Detectando... por favor quédate quieto y abre los ojos";
+                    statusDiv.style.backgroundColor = "rgba(239, 68, 68, 0.8)";
+                    btnFoto.disabled = true;
+                } else {
+                    stableFramesCount++;
+                    if (stableFramesCount >= REQUIRED_STABLE_FRAMES) {
+                        statusDiv.innerText = "Rostro detectado 100%. Mantente quieto.";
+                        statusDiv.style.backgroundColor = "rgba(16, 185, 129, 0.8)";
+                        btnFoto.disabled = false;
+                    } else {
+                        statusDiv.innerText = "Analizando parámetros...";
+                        statusDiv.style.backgroundColor = "rgba(245, 158, 11, 0.8)";
+                        btnFoto.disabled = true;
+                    }
+                }
+
+                // Dibujar parámetros profesionales si están disponibles globalmente
+                if (typeof drawConnectors !== 'undefined' && typeof FACEMESH_TESSELATION !== 'undefined') {
+                    drawConnectors(canvasCtx, landmarks, FACEMESH_TESSELATION, { color: '#C0C0C070', lineWidth: 1 });
+                    drawConnectors(canvasCtx, landmarks, FACEMESH_RIGHT_EYE, { color: '#00FF00', lineWidth: 2 });
+                    drawConnectors(canvasCtx, landmarks, FACEMESH_LEFT_EYE, { color: '#00FF00', lineWidth: 2 });
+                    drawConnectors(canvasCtx, landmarks, FACEMESH_LIPS, { color: '#00FF00', lineWidth: 2 });
+                    drawConnectors(canvasCtx, landmarks, FACEMESH_FACE_OVAL, { color: '#00FF00', lineWidth: 2 });
+                }
+
+            } else {
+                statusDiv.innerText = "Buscando rostro...";
+                statusDiv.style.backgroundColor = "rgba(0,0,0,0.6)";
+                btnFoto.disabled = true;
+                stableFramesCount = 0;
+                lastFaceCenter = null;
+            }
+            canvasCtx.restore();
+        }
+
         async function startCamera() {
             try {
-                currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-                const video = document.getElementById('video-stream');
-                video.srcObject = currentStream;
-                document.getElementById('btn-take-foto').disabled = false;
                 document.getElementById('btn-start-cam').style.display = 'none';
-                
-                // Empezar análisis de brillo
-                const canvas = document.getElementById('canvas-hid');
-                const ctx = canvas.getContext('2d', { willReadFrequently: true });
-                analyzeInterval = setInterval(() => {
-                    if(video.videoWidth > 0) {
-                        canvas.width = video.videoWidth;
-                        canvas.height = video.videoHeight;
-                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                        
-                        // Muestrear píxeles para sacar brillo promedio
-                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                        const data = imageData.data;
-                        let colorSum = 0;
-                        for(let i = 0; i < data.length; i += 4) {
-                            // Brillo aprox = R+G+B / 3
-                            colorSum += (data[i] + data[i+1] + data[i+2]) / 3;
-                        }
-                        const brightness = Math.floor(colorSum / (canvas.width * canvas.height));
-                        
-                        const overlay = document.getElementById('overlay');
-                        const warn = document.getElementById('bright-warn');
-                        
-                        if(brightness > 60) { // Buena luz
-                            overlay.classList.add('good-light');
-                            warn.style.display = 'none';
-                        } else { // Muy oscuro
-                            overlay.classList.remove('good-light');
-                            warn.style.display = 'block';
-                        }
+
+                const btnFoto = document.getElementById('btn-take-foto');
+                btnFoto.style.display = 'inline-block';
+                btnFoto.disabled = true;
+
+                const statusDiv = document.getElementById('face-status');
+                statusDiv.style.display = 'block';
+                statusDiv.innerText = "Cargando modelo facial...";
+
+                const videoElement = document.getElementById('video-stream');
+                const canvasElement = document.getElementById('output_canvas');
+
+                canvasElement.width = 640;
+                canvasElement.height = 480;
+
+                faceMesh = new FaceMesh({
+                    locateFile: (file) => {
+                        return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
                     }
-                }, 500);
+                });
+
+                faceMesh.setOptions({
+                    maxNumFaces: 1,
+                    refineLandmarks: true,
+                    minDetectionConfidence: 0.5,
+                    minTrackingConfidence: 0.5
+                });
+
+                faceMesh.onResults(onResults);
+
+                camera = new Camera(videoElement, {
+                    onFrame: async () => {
+                        await faceMesh.send({ image: videoElement });
+                    },
+                    width: 640,
+                    height: 480
+                });
+
+                await camera.start();
 
             } catch (err) {
-                Swal.fire('Error', 'No se pudo acceder a la cámara. Revisa los permisos.', 'error');
+                console.error("Error al iniciar cámara: ", err);
+                Swal.fire('Error', 'No se pudo acceder a la cámara o hubo un fallo en el modelo.', 'error');
+                document.getElementById('btn-start-cam').style.display = 'inline-block';
             }
         }
 
         function takePhoto() {
             const canvas = document.getElementById('canvas-hid');
             const video = document.getElementById('video-stream');
-            
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+
+            // Establecer tamaño del canvas real para guardar
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            // Dibujar el fotograma original en modo espejo para que coincida con la previsualización
+            ctx.save();
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            
-            // Comprimir a WEBP para ligereza en BD
-            const dataUrl = canvas.toDataURL('image/webp', 0.7);
-            
+            ctx.restore();
+
+            // Comprimir a WEBP
+            const dataUrl = canvas.toDataURL('image/webp', 0.8);
+
             // Mostrar imagen capturada
             const img = document.getElementById('img-perfil');
             img.src = dataUrl;
             img.style.display = 'block';
+
+            // Ocultar cámara y controles
             document.getElementById('cam-container').style.display = 'none';
             document.getElementById('btn-take-foto').style.display = 'none';
-            
+            document.getElementById('cam-instructions').style.display = 'none';
+
             // Guardar blob para subir a supabase
             canvas.toBlob((blob) => {
                 profilePhotoBlob = blob;
-            }, 'image/webp', 0.7);
+            }, 'image/webp', 0.8);
 
-            // Detener cámara
-            clearInterval(analyzeInterval);
-            currentStream.getTracks().forEach(track => track.stop());
+            if (camera) {
+                camera.stop();
+            }
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            // Se elimina faceMesh.close() para evitar el error "BindingError" por carreras asíncronas
         }
 
         function validateStep2() {
-            if(!profilePhotoBlob) {
+            const password = document.getElementById('r-pass').value;
+            if (password.length < 6) {
+                Swal.fire('Contraseña muy corta', 'Por seguridad, la contraseña debe tener al menos 6 caracteres.', 'warning');
+                return;
+            }
+            
+            if (!profilePhotoBlob) {
                 Swal.fire('Atención', 'Debes tomarte la foto de perfil primero.', 'warning');
                 return;
             }
@@ -330,8 +522,8 @@
             const statusLabel = document.getElementById('jrv-status');
             const jrv = e.target.value;
             const centro = document.getElementById('r-centro').value;
-            
-            if(!jrv || !centro) {
+
+            if (!jrv || !centro) {
                 statusLabel.innerText = '';
                 return;
             }
@@ -346,8 +538,8 @@
                     .eq('centro_asignado', centro)
                     .eq('jrv', jrv)
                     .maybeSingle();
-                
-                if(data) {
+
+                if (data) {
                     statusLabel.innerText = `❌ JRV ya registrada por: ${data.nombre_completo}`;
                     statusLabel.style.color = "var(--error)";
                     document.getElementById('btn-submit-final').disabled = true;
@@ -358,7 +550,7 @@
                 }
             }, 800);
         });
-        
+
         document.getElementById('r-centro').addEventListener('input', () => {
             // Re-disparar validación si cambia el centro
             document.getElementById('r-jrv').dispatchEvent(new Event('input'));
@@ -376,13 +568,6 @@
                 const email = document.getElementById('r-email').value;
                 const password = document.getElementById('r-pass').value;
 
-                if (password.length < 6) {
-                    Swal.fire('Contraseña muy corta', 'Por seguridad, la contraseña debe tener al menos 6 caracteres.', 'warning');
-                    btn.disabled = false;
-                    btn.innerText = "Finalizar Registro";
-                    return;
-                }
-
                 const { data: authData, error: authError } = await window.db.auth.signUp({
                     email: email,
                     password: password
@@ -397,7 +582,7 @@
                 const { data: uploadData, error: uploadError } = await window.db.storage
                     .from('imagenes')
                     .upload(fileName, profilePhotoBlob, { contentType: 'image/webp' });
-                
+
                 if (uploadError) throw uploadError;
 
                 // Obtener URL pública
@@ -407,7 +592,7 @@
                 const datos = {
                     id: userId,
                     nombre_completo: document.getElementById('r-nombre').value,
-                    telefono: document.getElementById('r-tel').value,
+                    telefono: '+503 ' + document.getElementById('r-tel').value,
                     dui: document.getElementById('r-dui').value,
                     fecha_nacimiento: document.getElementById('r-fecha').value,
                     email: email,
@@ -443,4 +628,5 @@
         });
     </script>
 </body>
+
 </html>
